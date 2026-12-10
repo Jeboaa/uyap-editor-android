@@ -8,9 +8,13 @@
 //   hold still ½ s    then drag: the old mouse behavior, selecting text
 // Scrollbars, the ribbon and anything not inside a scroll pane get the mouse events unchanged.
 //
+// With no window manager there's no title bar either, so the window's title (the editor's version and
+// the open file) is shown at the right end of the menu bar instead.
+//
 //   java -cp '<editor jars>:<this dir>' UyapTouch <editor main class> <its arguments>
 import java.awt.*;
 import java.awt.event.*;
+import java.util.regex.*;
 import javax.swing.*;
 
 public class UyapTouch extends EventQueue {
@@ -27,9 +31,45 @@ public class UyapTouch extends EventQueue {
 
   public static void main(String[] args) throws Exception {
     Toolkit.getDefaultToolkit().getSystemEventQueue().push(new UyapTouch());
+    SwingUtilities.invokeLater(() -> new javax.swing.Timer(1000, a -> showTitles()).start());
     String[] rest = new String[args.length - 1];
     System.arraycopy(args, 1, rest, 0, rest.length);
     Class.forName(args[0]).getMethod("main", String[].class).invoke(null, (Object) rest);
+  }
+
+  // "Doküman Editörü v5.4.20 - isimsiz.UDF (/root/.uki/isimsiz.UDF)" → "isimsiz.UDF · v5.4.20"
+  static final Pattern TITLE = Pattern.compile("(v\\d+(?:\\.\\d+)+)\\s*(?:-\\s*([^(]*?))?\\s*(?:\\(.*)?$");
+
+  static void showTitles() {
+    for (Frame f : Frame.getFrames()) {
+      if (!(f instanceof JFrame) || !f.isShowing()) continue;
+      JMenuBar bar = ((JFrame) f).getJMenuBar();
+      String title = f.getTitle();
+      if (bar == null || title == null) continue;
+      JLabel label = (JLabel) bar.getClientProperty("uyapTitle");
+      if (label == null) {
+        label = new JLabel();
+        label.setFont(label.getFont().deriveFont(Font.PLAIN, label.getFont().getSize2D() * 0.85f));
+        label.setForeground(new Color(0x55, 0x55, 0x55));
+        label.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 6));
+        label.setMinimumSize(new Dimension(0, 0));
+        bar.add(Box.createHorizontalGlue());
+        bar.add(label);
+        bar.putClientProperty("uyapTitle", label);
+      }
+      Matcher m = TITLE.matcher(title);
+      String text = title;
+      if (m.find()) {
+        String file = m.group(2) == null ? "" : m.group(2).trim();
+        text = file.isEmpty() ? m.group(1) : file + " · " + m.group(1);
+      }
+      if (!text.equals(label.getText())) {
+        label.setText(text);
+        label.setToolTipText(title);
+        bar.revalidate();
+        bar.repaint();
+      }
+    }
   }
 
   @Override protected void dispatchEvent(AWTEvent e) {

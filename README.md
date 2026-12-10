@@ -19,8 +19,8 @@ sığmaz ve parmakla kaydırılamaz. Bu depo şunları ekler:
 - **Kompakt mod**: Uygulama listesindeki "UYAP Doküman Editörü (kompakt)" editörü yarı boyutta açar;
   böylece şeridin tamamı ve sayfanın tüm genişliği sığar.
 
-Editörün kendisi bu depoda **yoktur**: kurulum betiği onu her seferinde Adalet Bakanlığı'nın sitesinden,
-yayınlandığı haliyle indirir.
+Editörün kendisi bu depoda **yoktur**: kurulum betiği onun en yeni sürümünü Adalet Bakanlığı'nın
+sitesinden (uyap.gov.tr), yayınlandığı haliyle indirir.
 
 ## Kurulum
 
@@ -38,6 +38,16 @@ Sonra uygulama listesinden **UYAP Doküman Editörü**'nü açın ya da `uyap-ed
   isteyebilir.
 - Editörün başka bir sürümü için: `UYAP_URL=<zip adresi> ./install.sh`
 - Kaldırmak için: `./uninstall.sh`
+
+## Güncelleme
+
+Kaldırıp yeniden kurmak gerekmez:
+
+- **Editörün yeni sürümü** (UYAP yayınladığında): Editör her kapandığında, günde en fazla bir kez,
+  uyap.gov.tr'de yeni sürüm olup olmadığına bakılır. Varsa indirilir, yalnızca editörün dosyaları
+  değiştirilir ve telefona "UYAP Editör güncellendi" bildirimi gelir. Elle: `uyap-editor-update`
+  (`--check` yalnızca bakar).
+- **Bu deponun yenilikleri** (başlatıcı, parmakla kaydırma): `git pull && ./install.sh`
 
 ## İmza
 
@@ -61,7 +71,7 @@ kapatabilir: önemli işlerde sık sık **Ctrl+S** ile kaydedin.
 ## Test edildiği yer
 
 [Omalauncher](https://github.com/SimonSchubert/omalauncher) içindeki Arch Linux ARM, Samsung Galaxy
-telefon, UYAP Editör 5.4.19. Wayland ve Xwayland olan başka proot ortamlarında (Termux + proot-distro
+telefon, UYAP Editör 5.4.19 ve 5.4.20. Wayland ve Xwayland olan başka proot ortamlarında (Termux + proot-distro
 Arch) da çalışması beklenir; Java 11 ve Xwayland olan başka dağıtımlarda `install.sh`'deki paket
 adlarını değiştirmek gerekir.
 
@@ -91,7 +101,7 @@ it doesn't fit the screen and can't be scrolled with a finger. This repository a
   phone's full pixels, so the whole ribbon and page width fit.
 
 The editor itself is **not** in this repository: `install.sh` downloads it from the Ministry of Justice's
-site each time, as they publish it, and checks its SHA-256.
+site (the newest version on uyap.gov.tr), as they publish it.
 
 ### Install
 
@@ -104,6 +114,13 @@ cd uyap-editor-android
 ```
 
 Then open **UYAP Doküman Editörü** from the app list, or run `uyap-editor`. `./uninstall.sh` removes it.
+
+### Updating
+
+No uninstall needed. Each time the editor closes (at most once a day) the launcher checks uyap.gov.tr for
+a newer version; if there is one it's downloaded, only the editor's own files are swapped, and a phone
+notification says so. By hand: `uyap-editor-update` (`--check` only looks). For this repository's own
+changes: `git pull && ./install.sh`.
 
 ### Signing
 

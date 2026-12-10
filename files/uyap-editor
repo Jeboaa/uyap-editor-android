@@ -6,6 +6,7 @@
 #   uyap-editor [dokuman|sablon] [file.udf]
 #   UYAP_COMPACT=1 uyap-editor ...   half size, the whole ribbon fits
 #   UYAP_SCALE=2 uyap-editor ...     twice the size
+#   uyap-editor-update               a newer version of the editor, in place (also checked once a day)
 type=EDITOR_TYPE_DOCUMENT
 case "$1" in
   sablon) type=EDITOR_TYPE_TEMPLATE; shift ;;
@@ -71,4 +72,8 @@ wait "$editor"
 code=$?
 
 [ -n "$started" ] && kill "$started" 2>/dev/null
+
+# look for a new version of the editor, at most once a day, now that it's closed: uyap-editor-update
+# downloads it, swaps the jars and puts up a notification
+command -v uyap-editor-update >/dev/null && setsid uyap-editor-update --auto </dev/null >/dev/null 2>&1 &
 exit $code

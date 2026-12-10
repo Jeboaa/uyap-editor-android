@@ -1,0 +1,91 @@
+#!/bin/bash
+# Updates the UYAP Editör in place: finds the newest Linux zip on uyap.gov.tr's editor page, and when it's
+# newer than the one installed, downloads it and swaps the editor's jars, icons and file types. The
+# launcher, the touch helper and the menu entries stay as they are: no uninstall or reinstall.
+#
+#   uyap-editor-update           update if there's a newer version
+#   uyap-editor-update --check   only say whether there is one (exit 0 if so)
+#   uyap-editor-update --force   install the newest version even if it's the one installed
+#   uyap-editor-update --auto    what the launcher runs after the editor closes: at most once a day,
+#                                quiet, and a phone notification when it updated
+set -uo pipefail
+
+PAGE=${UYAP_PAGE:-https://uyap.gov.tr/UYAP-Editor}
+jars=/usr/share/java/uyap-editor
+state=/var/cache/uyap-editor
+mode=${1:-}
+mkdir -p "$state"
+
+say() { [ "$mode" = --auto ] || echo "$@"; }
+fail() { say "uyap-editor-update: $*" >&2; exit 2; }
+notify() {
+  command -v omalauncher >/dev/null && omalauncher notify "$1" "$2" >/dev/null 2>&1
+  command -v notify-send >/dev/null && notify-send "$1" "$2" >/dev/null 2>&1
+  return 0
+}
+
+if [ "$mode" = --auto ]; then
+  stamp="$state/checked"
+  [ -f "$stamp" ] && [ $(( $(date +%s) - $(stat -c %Y "$stamp") )) -lt 86400 ] && exit 0
+  touch "$stamp"
+fi
+
+# the newest zip the page links to; only from the ministry's own download host
+url=${UYAP_URL:-$(curl -fsL -m 30 "$PAGE" | grep -o -E '//rayp\.adalet\.gov\.tr/[^"'"'"' <>]*uyapeditor_[0-9.]+_amd64\.zip' | head -1)}
+[ -n "$url" ] || fail "couldn't find the download link on $PAGE"
+case "$url" in //*) url="https:$url" ;; esac
+case "$url" in https://rayp.adalet.gov.tr/*) ;; *) [ -n "${UYAP_URL:-}" ] || fail "unexpected download host: $url" ;; esac
+latest=$(basename "$url" | sed -E 's/^uyapeditor_([0-9.]+)_amd64\.zip$/\1/')
+installed=$(cat "$jars/VERSION" 2>/dev/null || echo "")
+
+newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }
+
+if [ "$mode" != --force ] && [ -n "$installed" ] && ! newer "$latest" "$installed"; then
+  say "UYAP Editör $installed is the newest."
+  exit 1
+fi
+if [ "$mode" = --check ]; then
+  echo "New version: $latest (installed: ${installed:-unknown})"
+  exit 0
+fi
+
+[ "$(id -u)" = 0 ] || fail "run as root"
+if pgrep -f 'tr.com.havelsan.uyap.system.editor' >/dev/null; then
+  fail "the editor is open; close it and run this again"
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+say "==> Downloading UYAP Editör $latest"
+if [ "$mode" = --auto ]; then
+  curl -fsL --retry 3 -m 600 -o "$work/uyap.zip" "$url" || fail "download failed"
+else
+  curl -fL --retry 3 --progress-bar -o "$work/uyap.zip" "$url" || fail "download failed"
+fi
+
+mkdir -p "$work/zip" "$work/deb" "$work/root"
+bsdtar -xf "$work/uyap.zip" -C "$work/zip" || fail "not a zip"
+deb=$(ls "$work"/zip/uyapeditor_*.deb 2>/dev/null | head -1)
+[ -f "$deb" ] || fail "no uyapeditor_*.deb in the zip"
+bsdtar -xf "$deb" -C "$work/deb" && bsdtar -xf "$work"/deb/data.tar.* -C "$work/root" || fail "couldn't unpack the .deb"
+src="$work/root/usr/share"
+ls "$src"/UYAPEditor/*.jar >/dev/null 2>&1 || fail "no jars in the .deb"
+
+# the editor may have been opened during the download
+pgrep -f 'tr.com.havelsan.uyap.system.editor' >/dev/null && fail "the editor was opened; try again after closing it"
+
+say "==> Installing"
+mkdir -p "$jars"
+rm -f "$jars"/*.jar
+install -m644 "$src"/UYAPEditor/*.jar "$jars/"
+for d in "$src"/icons/hicolor/*/apps; do
+  size=$(basename "$(dirname "$d")")
+  for f in "$d"/*.png; do install -Dm644 "$f" "/usr/share/icons/hicolor/$size/apps/uyap-editor.png"; done
+done
+[ -f "$src/mime/packages/udf.xml" ] && install -Dm644 "$src/mime/packages/udf.xml" /usr/share/mime/packages/uyap-udf.xml
+update-mime-database /usr/share/mime >/dev/null 2>&1 || true
+echo "$latest" > "$jars/VERSION"
+
+say "UYAP Editör ${installed:+$installed → }$latest installed."
+[ "$mode" = --auto ] && notify "UYAP Editör güncellendi" "Yeni sürüm: $latest${installed:+ (önceki: $installed)}"
+exit 0

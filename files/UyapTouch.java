@@ -58,11 +58,14 @@ public class UyapTouch extends EventQueue {
         bar.putClientProperty("uyapTitle", label);
       }
       Matcher m = TITLE.matcher(title);
-      String text = title;
+      String version = "", file = title;
       if (m.find()) {
-        String file = m.group(2) == null ? "" : m.group(2).trim();
-        text = file.isEmpty() ? m.group(1) : file + " · " + m.group(1);
+        version = m.group(1);
+        file = m.group(2) == null ? "" : m.group(2).trim();
       }
+      // a signed document's title ends in "(İmzalı doküman)": a check mark before its name says so
+      if (title.contains("(İmzalı")) file = "✓ " + file;
+      String text = fit(label, bar, file, version);
       if (!text.equals(label.getText())) {
         label.setText(text);
         label.setToolTipText(title);
@@ -70,6 +73,39 @@ public class UyapTouch extends EventQueue {
         bar.repaint();
       }
     }
+  }
+
+  // the room the menus leave in the bar; a long file name is shortened in the middle (its start and its
+  // extension stay) so the version always shows, and on a very narrow bar only the version does
+  static String fit(JLabel label, JMenuBar bar, String file, String version) {
+    int used = 0;
+    for (Component c : bar.getComponents()) {
+      if (c != label && c.isVisible()) used += c.getPreferredSize().width;
+    }
+    Insets bi = bar.getInsets(), li = label.getInsets();
+    int room = bar.getWidth() - used - bi.left - bi.right - li.left - li.right - 2;
+    FontMetrics fm = label.getFontMetrics(label.getFont());
+    String sep = " · ";
+    if (file.isEmpty()) return fm.stringWidth(version) <= room ? version : "";
+    if (version.isEmpty()) return elide(fm, file, room);
+    if (fm.stringWidth(file + sep + version) <= room) return file + sep + version;
+    int left = room - fm.stringWidth(sep + version);
+    if (left < fm.stringWidth("a…a")) return fm.stringWidth(version) <= room ? version : "";
+    return elide(fm, file, left) + sep + version;
+  }
+
+  static String elide(FontMetrics fm, String s, int room) {
+    if (fm.stringWidth(s) <= room) return s;
+    int dot = s.lastIndexOf('.');
+    String tail = dot > 0 && s.length() - dot <= 6 ? s.substring(dot) : "";
+    String head = s.substring(0, s.length() - tail.length());
+    // keep the end of the name a little too, as files often differ there ("…-2.UDF")
+    for (int n = head.length() - 1; n > 0; n--) {
+      int back = Math.min(3, n / 3);
+      String t = head.substring(0, n - back) + "…" + head.substring(head.length() - back) + tail;
+      if (fm.stringWidth(t) <= room) return t;
+    }
+    return fm.stringWidth("…" + tail) <= room ? "…" + tail : "";
   }
 
   @Override protected void dispatchEvent(AWTEvent e) {

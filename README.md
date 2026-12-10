@@ -17,7 +17,7 @@ sığmaz ve parmakla kaydırılamaz. Bu depo şunları ekler:
   kaydırır, hızlı bir fiske biraz daha kaydırır. Dokunmak tıklamadır (çift dokunma da çalışır).
   Metin seçmek için parmağı yarım saniye kıpırdatmadan tutup sonra sürükleyin.
 - **Sürüm ve dosya adı**: Pencerenin başlık çubuğu olmadığı için açık dosyanın adı ve editörün sürümü
-  menü çubuğunun sağında gösterilir (ör. `isimsiz.UDF · v5.4.20`).
+  menü çubuğunun sağında gösterilir (ör. `isimsiz.UDF · v5.4.20`); uzun adlar ortadan kısaltılır, imzalı belgelerin önünde ✓ olur.
 - **Kompakt mod**: Uygulama listesindeki "UYAP Doküman Editörü (kompakt)" editörü yarı boyutta açar;
   böylece şeridin tamamı ve sayfanın tüm genişliği sığar.
 
@@ -100,7 +100,7 @@ it doesn't fit the screen and can't be scrolled with a finger. This repository a
   page, lists and dialogs into scrolling, with momentum after a flick. A tap is a click (double taps
   work); to select text, hold still for half a second, then drag.
 - **Version and file name**: there's no title bar, so the open file and the editor's version are shown at
-  the right end of the menu bar (e.g. `isimsiz.UDF · v5.4.20`).
+  the right end of the menu bar (e.g. `isimsiz.UDF · v5.4.20`); long names are shortened in the middle, and signed documents get a ✓.
 - **Compact mode**: "UYAP Doküman Editörü (kompakt)" opens the editor at half size, on an X screen at the
   phone's full pixels, so the whole ribbon and page width fit.
 

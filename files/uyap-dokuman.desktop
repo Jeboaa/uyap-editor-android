@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=UYAP Doküman Editörü
+GenericName=UYAP Editör
+Comment=UYAP dokuman editörü (.udf)
+Exec=/usr/local/bin/uyap-editor dokuman %f
+Icon=uyap-editor
+MimeType=application/udf;
+Categories=Office;
+Terminal=false

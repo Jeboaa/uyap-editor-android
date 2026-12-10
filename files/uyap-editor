@@ -1,0 +1,74 @@
+#!/bin/bash
+# UYAP Doküman / Şablon Editörü on an Android phone's Linux (proot, Wayland only).
+# The editor is a Java 11 Swing app, which needs X11; so this starts a rootful Xwayland (one window on the
+# Wayland desktop) when no X server is up, runs the editor in it, and closes that Xwayland again when the
+# editor exits. https://github.com/Jeboaa/uyap-editor-android
+#   uyap-editor [dokuman|sablon] [file.udf]
+#   UYAP_COMPACT=1 uyap-editor ...   half size, the whole ribbon fits
+#   UYAP_SCALE=2 uyap-editor ...     twice the size
+type=EDITOR_TYPE_DOCUMENT
+case "$1" in
+  sablon) type=EDITOR_TYPE_TEMPLATE; shift ;;
+  dokuman) shift ;;
+esac
+
+java=$(ls /usr/lib/jvm/java-11-*/bin/java 2>/dev/null | head -1)
+[ -x "$java" ] || { echo "uyap-editor: Java 11 bulunamadı (pacman -S jdk11-openjdk)" >&2; exit 1; }
+
+# a scale for the phone's dense screen; UYAP_SCALE=2 uyap-editor ... to change it (Java on Linux takes whole
+# numbers only: 1.5 acts as 1)
+scale=${UYAP_SCALE:-1}
+# UYAP_COMPACT=1: an X screen at the phone's full pixels (-hidpi), so the editor gets twice the room: the
+# whole ribbon and page fit, at half the size
+hidpi=
+[ "${UYAP_COMPACT:-0}" = 1 ] && hidpi=-hidpi
+
+started=
+if [ -z "$DISPLAY" ] || ! [ -S "/tmp/.X11-unix/X${DISPLAY#:}" ]; then
+  export DISPLAY=:1
+  # a socket left behind by an Xwayland that's gone would make us skip starting one
+  if ! pgrep -x Xwayland >/dev/null; then rm -f /tmp/.X11-unix/X1 /tmp/.X1-lock; fi
+  if ! [ -S /tmp/.X11-unix/X1 ]; then
+    Xwayland :1 -shm -fullscreen $hidpi -nolisten tcp >/dev/null 2>&1 &
+    started=$!
+    for _ in $(seq 50); do [ -S /tmp/.X11-unix/X1 ] && break; sleep 0.1; done
+  fi
+fi
+
+# UyapTouch (touch/UyapTouch.java) starts the editor with finger-drag scrolling
+"$java" -Xmx400m -Dsun.java2d.uiScale="$scale" -Dawt.useSystemAAFontSettings=on \
+  -cp '/usr/share/java/uyap-editor/*:/usr/share/java/uyap-editor/touch' \
+  UyapTouch tr.com.havelsan.uyap.system.editor.common.WPAppManager getNewWPInstance "$type" "$@" &
+editor=$!
+
+# There's no window manager in this X, so the editor opens at its own size (wider and taller than the
+# phone's screen, with its scrollbars off the edge). Keep its windows inside the screen: editor windows
+# fill it, dialogs are shrunk to fit and moved back on screen.
+fit() {
+  local sw sh id w h x y
+  read -r sw sh < <(xdpyinfo 2>/dev/null | awk '/dimensions:/ {split($2, d, "x"); print d[1], d[2]}')
+  [ -n "$sw" ] || return
+  for id in $(xdotool search --onlyvisible --name . 2>/dev/null); do
+    eval "$(xdotool getwindowgeometry --shell "$id" 2>/dev/null | sed 's/^/local /')" || continue
+    w=$WIDTH h=$HEIGHT x=$X y=$Y
+    [ "$w" -gt 1 ] || continue
+    case "$(xdotool getwindowname "$id" 2>/dev/null)" in
+      *Editörü*|*Editor*) [ "$x$y$w$h" = "00$sw$sh" ] || xdotool windowmove "$id" 0 0 windowsize "$id" "$sw" "$sh" ;;
+      "Content window"|FocusProxy) ;;
+      *) if [ "$w" -gt "$sw" ] || [ "$h" -gt "$sh" ] || [ "$x" -lt 0 ] || [ "$y" -lt 0 ] ||
+            [ $((x + w)) -gt "$sw" ] || [ $((y + h)) -gt "$sh" ]; then
+           [ "$w" -gt "$sw" ] && w=$sw; [ "$h" -gt "$sh" ] && h=$sh
+           xdotool windowsize "$id" "$w" "$h" windowmove "$id" $(((sw - w) / 2)) $(((sh - h) / 2))
+         fi ;;
+    esac
+  done
+}
+# only in the X we started: on a desktop with a window manager of its own, leave windows alone
+if [ -n "$started" ]; then
+  while kill -0 "$editor" 2>/dev/null; do fit; sleep 1; done
+fi
+wait "$editor"
+code=$?
+
+[ -n "$started" ] && kill "$started" 2>/dev/null
+exit $code

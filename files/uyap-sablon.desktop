@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=UYAP Şablon Editörü
+GenericName=UYAP Editör
+Comment=UYAP sablon editörü (.udf)
+Exec=/usr/local/bin/uyap-editor sablon %f
+Icon=uyap-editor
+MimeType=application/udf;
+Categories=Office;
+Terminal=false
